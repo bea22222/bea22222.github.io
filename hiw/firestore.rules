@@ -1,0 +1,57 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    // Collection: orders
+    // Fields:
+    //   - id: string (required)
+    //   - name: string (required, max 50 chars)
+    //   - date: string (required, format: YYYY-MM-DD)
+    //   - period: number (required, 1-4)
+    //   - status: string (required, enum: ['pending', 'completed'])
+    //   - createdAt: number (required)
+    //   - browserId: string (required)
+    //   - creatorId: string (required)
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll(['id', 'name', 'date', 'period', 'status', 'createdAt', 'browserId', 'creatorId']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 50 &&
+             data.date is string && data.date.matches("^\\d{4}-\\d{2}-\\d{2}$") &&
+             data.period is number && data.period >= 1 && data.period <= 4 &&
+             data.status in ['pending', 'completed'] &&
+             data.createdAt is number &&
+             data.browserId is string &&
+             data.creatorId is string;
+    }
+
+    match /orders/{orderId} {
+      // Anyone can read orders
+      allow read: if true;
+
+      // Anyone can create a valid order
+      allow create: if isAuthenticated() && 
+                      isValidOrder(request.resource.data) &&
+                      request.resource.data.creatorId == request.auth.uid;
+
+      // Update: Only for status change, or by owner
+      allow update: if isAuthenticated() &&
+                      isValidOrder(request.resource.data) &&
+                      (request.auth.uid == resource.data.creatorId || 
+                       request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']));
+
+      // Delete:
+      // 1. Owner within 10 minutes
+      // 2. Or if the app logic (password check) allows it.
+      // Since we can't check password in rules, we allow deletion for authenticated users
+      // but the app will enforce the password check.
+      allow delete: if isAuthenticated();
+    }
+  }
+}

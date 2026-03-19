@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>校园代课工单系统 - 单文件版</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- React & ReactDOM -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .animate-spin { animation: spin 1s linear infinite; }
+        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useMemo } = React;
+
+        // 简单的图标组件封装
+        const Icon = ({ name, className = "w-5 h-5", size = 20 }) => {
+            useEffect(() => {
+                if (window.lucide) {
+                    window.lucide.createIcons();
+                }
+            }, [name]);
+            return <i data-lucide={name} className={className} style={{ width: size, height: size }}></i>;
+        };
+
+        function App() {
+            const [orders, setOrders] = useState([]);
+            const [name, setName] = useState('');
+            const [date, setDate] = useState('');
+            const [period, setPeriod] = useState(1);
+            const [isSubmitting, setIsSubmitting] = useState(false);
+            const [showSuccess, setShowSuccess] = useState(false);
+            const [browserId, setBrowserId] = useState('');
+            
+            const [showPasswordModal, setShowPasswordModal] = useState({ show: false, orderId: '' });
+            const [passwordInput, setPasswordInput] = useState('');
+            const [passwordError, setPasswordError] = useState(false);
+
+            useEffect(() => {
+                let bid = localStorage.getItem('campus_browser_id');
+                if (!bid) {
+                    bid = Math.random().toString(36).substring(2) + Date.now().toString(36);
+                    localStorage.setItem('campus_browser_id', bid);
+                }
+                setBrowserId(bid);
+
+                const savedOrders = localStorage.getItem('campus_orders');
+                if (savedOrders) {
+                    try { setOrders(JSON.parse(savedOrders)); } catch (e) {}
+                }
+            }, []);
+
+            useEffect(() => {
+                localStorage.setItem('campus_orders', JSON.stringify(orders));
+                if (window.lucide) window.lucide.createIcons();
+            }, [orders]);
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                if (!name || !date) return;
+                setIsSubmitting(true);
+                setTimeout(() => {
+                    const newOrder = {
+                        id: Math.random().toString(36).substr(2, 9),
+                        name, date, period,
+                        status: 'pending',
+                        createdAt: Date.now(),
+                        browserId: browserId
+                    };
+                    setOrders([newOrder, ...orders]);
+                    setName(''); setDate(''); setPeriod(1);
+                    setIsSubmitting(false);
+                    setShowSuccess(true);
+                    setTimeout(() => setShowSuccess(false), 3000);
+                }, 600);
+            };
+
+            const handleDeleteClick = (order) => {
+                const isOwner = order.browserId === browserId;
+                const isRecent = Date.now() - order.createdAt < 10 * 60 * 1000;
+                if (isOwner && isRecent) {
+                    setOrders(orders.filter(o => o.id !== order.id));
+                } else {
+                    setShowPasswordModal({ show: true, orderId: order.id });
+                    setPasswordInput(''); setPasswordError(false);
+                }
+            };
+
+            const handlePasswordSubmit = () => {
+                if (passwordInput === '123456') {
+                    setOrders(orders.filter(o => o.id !== showPasswordModal.orderId));
+                    setShowPasswordModal({ show: false, orderId: '' });
+                } else {
+                    setPasswordError(true);
+                }
+            };
+
+            const toggleStatus = (id) => {
+                setOrders(orders.map(o => o.id === id ? { ...o, status: o.status === 'pending' ? 'completed' : 'pending' } : o));
+            };
+
+            return (
+                <div className="min-h-screen pb-12">
+                    <header className="bg-white border-b border-slate-200 sticky top-0 z-10 shadow-sm">
+                        <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                                <div className="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center">
+                                    <Icon name="clipboard-list" className="text-white" size={20} />
+                                </div>
+                                <h1 className="font-bold text-xl tracking-tight">校园代课工单</h1>
+                            </div>
+                            <div className="text-sm text-slate-500 font-medium">
+                                {new Date().toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' })}
+                            </div>
+                        </div>
+                    </header>
+
+                    <main className="max-w-5xl mx-auto px-4 py-8 grid grid-cols-1 lg:grid-cols-12 gap-8">
+                        <section className="lg:col-span-5">
+                            <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sticky top-24">
+                                <div className="flex items-center gap-2 mb-6 text-indigo-600">
+                                    <Icon name="plus" size={20} />
+                                    <h2 className="text-lg font-semibold text-slate-900">新建代课申请</h2>
+                                </div>
+
+                                <form onSubmit={handleSubmit} className="space-y-5">
+                                    <div>
+                                        <label className="block text-sm font-medium text-slate-700 mb-1.5 flex items-center gap-2">
+                                            <Icon name="user" size={16} className="text-slate-400" /> 姓名
+                                        </label>
+                                        <input required type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="请输入您的姓名" className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all" />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-slate-700 mb-1.5 flex items-center gap-2">
+                                            <Icon name="calendar" size={16} className="text-slate-400" /> 选择日期
+                                        </label>
+                                        <input required type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all" />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-slate-700 mb-3 flex items-center gap-2">
+                                            <Icon name="clock" size={16} className="text-slate-400" /> 选择课节
+                                        </label>
+                                        <div className="grid grid-cols-4 gap-3">
+                                            {[1, 2, 3, 4].map((p) => (
+                                                <button key={p} type="button" onClick={() => setPeriod(p)} className={`py-3 rounded-xl font-medium transition-all border ${period === p ? 'bg-indigo-600 border-indigo-600 text-white shadow-md' : 'bg-white border-slate-200 text-slate-600 hover:border-indigo-300'}`}>第 {p} 节</button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                    <button disabled={isSubmitting} type="submit" className={`w-full py-3.5 rounded-xl font-semibold text-white transition-all flex items-center justify-center gap-2 ${isSubmitting ? 'bg-indigo-400 cursor-not-allowed' : 'bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98]'}`}>
+                                        {isSubmitting ? <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div> : "提交工单"}
+                                    </button>
+                                </form>
+                                {showSuccess && (
+                                    <div className="mt-4 p-3 bg-emerald-50 text-emerald-700 rounded-xl flex items-center gap-2 text-sm font-medium border border-emerald-100 animate-pulse">
+                                        <Icon name="check-circle-2" size={16} /> 工单提交成功！
+                                    </div>
+                                )}
+                            </div>
+                        </section>
+
+                        <section className="lg:col-span-7">
+                            <div className="flex items-center justify-between mb-6">
+                                <div className="flex items-center gap-2">
+                                    <Icon name="clipboard-list" size={20} className="text-slate-400" />
+                                    <h2 className="text-lg font-semibold">工单列表</h2>
+                                    <span className="ml-2 px-2 py-0.5 bg-slate-200 text-slate-600 text-xs font-bold rounded-full">{orders.length}</span>
+                                </div>
+                            </div>
+
+                            <div className="space-y-4">
+                                {orders.length === 0 ? (
+                                    <div className="bg-white border border-dashed border-slate-300 rounded-2xl p-12 flex flex-col items-center justify-center text-slate-400">
+                                        <Icon name="clipboard-list" size={48} className="mb-4 opacity-20" />
+                                        <p>暂无工单，快去提交一个吧</p>
+                                    </div>
+                                ) : (
+                                    orders.map((order) => {
+                                        const isOwner = order.browserId === browserId;
+                                        const isRecent = Date.now() - order.createdAt < 10 * 60 * 1000;
+                                        return (
+                                            <div key={order.id} className={`bg-white rounded-2xl border p-5 transition-all relative ${order.status === 'completed' ? 'border-slate-100 opacity-75' : 'border-slate-200 shadow-sm hover:shadow-md'}`}>
+                                                <div className="flex items-start justify-between gap-4">
+                                                    <div className="flex gap-4">
+                                                        <div className={`w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 ${order.status === 'completed' ? 'bg-slate-100 text-slate-400' : 'bg-indigo-50 text-indigo-600'}`}>
+                                                            <span className="text-lg font-bold">{order.period}</span>
+                                                        </div>
+                                                        <div>
+                                                            <div className="flex items-center gap-2">
+                                                                <h3 className={`font-bold text-lg ${order.status === 'completed' ? 'line-through text-slate-400' : 'text-slate-900'}`}>{order.name}</h3>
+                                                                {isOwner && <span className="px-1.5 py-0.5 bg-indigo-50 text-indigo-500 text-[10px] font-bold rounded uppercase">本人</span>}
+                                                            </div>
+                                                            <div className="flex items-center gap-3 mt-1 text-sm text-slate-500">
+                                                                <span className="flex items-center gap-1"><Icon name="calendar" size={14} />{order.date}</span>
+                                                                <span className="flex items-center gap-1"><Icon name="clock" size={14} />第 {order.period} 节课</span>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                    <div className="flex items-center gap-2">
+                                                        <button onClick={() => toggleStatus(order.id)} className={`p-2 rounded-lg transition-colors ${order.status === 'completed' ? 'text-emerald-600 bg-emerald-50' : 'text-slate-400 hover:text-emerald-600 hover:bg-emerald-50'}`}><Icon name="check-circle-2" size={20} /></button>
+                                                        <button onClick={() => handleDeleteClick(order)} className={`p-2 rounded-lg transition-colors relative ${isOwner && isRecent ? 'text-slate-400 hover:text-rose-600 hover:bg-rose-50' : 'text-slate-300 hover:text-amber-600 hover:bg-amber-50'}`}>
+                                                            <Icon name="trash-2" size={20} />
+                                                            {!(isOwner && isRecent) && <div className="absolute top-1 right-1 bg-white rounded-full p-0.5"><Icon name="lock" size={10} className="text-amber-500" /></div>}
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        );
+                                    })
+                                )}
+                            </div>
+                        </section>
+                    </main>
+
+                    {showPasswordModal.show && (
+                        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
+                            <div className="bg-white rounded-2xl shadow-xl border border-slate-200 p-6 w-full max-w-sm relative">
+                                <div className="flex items-center justify-between mb-4">
+                                    <h3 className="text-lg font-bold flex items-center gap-2"><Icon name="lock" size={20} className="text-amber-500" /> 需要管理员权限</h3>
+                                    <button onClick={() => setShowPasswordModal({ show: false, orderId: '' })} className="p-1 hover:bg-slate-100 rounded-full transition-colors"><Icon name="x" size={20} className="text-slate-400" /></button>
+                                </div>
+                                <p className="text-slate-500 text-sm mb-4">该工单已创建超过 10 分钟或非本人创建，删除需输入管理员密码。</p>
+                                <div className="space-y-4">
+                                    <input type="password" value={passwordInput} onChange={(e) => { setPasswordInput(e.target.value); setPasswordError(false); }} placeholder="请输入密码 (123456)" className={`w-full px-4 py-2.5 bg-slate-50 border rounded-xl outline-none transition-all ${passwordError ? 'border-rose-500 ring-2 ring-rose-500/10' : 'border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/10'}`} />
+                                    {passwordError && <p className="text-rose-500 text-xs font-medium">密码错误，请重试。</p>}
+                                    <button onClick={handlePasswordSubmit} className="w-full py-3 bg-slate-900 text-white rounded-xl font-semibold hover:bg-slate-800 transition-all">确认删除</button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    <footer className="max-w-5xl mx-auto px-4 py-12 text-center text-slate-400 text-sm">
+                        <p>© 2026 校园代课工单系统 · 极简高效</p>
+                        <p className="mt-1 text-[10px] opacity-50 font-mono">ID: {browserId}</p>
+                    </footer>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+{
+  "entities": {
+    "Order": {
+      "title": "Order",
+      "description": "A campus substitution order",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique ID" },
+        "name": { "type": "string", "description": "Student name" },
+        "date": { "type": "string", "description": "Date of substitution" },
+        "period": { "type": "integer", "description": "Class period (1-4)" },
+        "status": { "type": "string", "enum": ["pending", "completed"], "description": "Current status" },
+        "createdAt": { "type": "number", "description": "Timestamp of creation" },
+        "browserId": { "type": "string", "description": "Browser unique ID" },
+        "creatorId": { "type": "string", "description": "Anonymous Auth UID" }
+      },
+      "required": ["id", "name", "date", "period", "status", "createdAt", "browserId", "creatorId"]
+    }
+  },
+  "firestore": {
+    "/orders/{orderId}": {
+      "schema": "Order",
+      "description": "Collection of substitution orders"
+    }
+  }
+}

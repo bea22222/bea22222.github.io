@@ -1,0 +1,5 @@
+{
+  "name": "校园代课工单系统",
+  "description": "一个简单的校园代课工单提交与管理系统，支持输入姓名、选择日期和课节。",
+  "requestFramePermissions": []
+}
